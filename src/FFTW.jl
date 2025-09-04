@@ -1,13 +1,9 @@
 module FFTW
 
 using LinearAlgebra, Reexport, Preferences
-@reexport using AbstractFFTs
 using Base.Threads
 
-import AbstractFFTs: Plan, ScaledPlan, AbstractFFTBackend,
-                     fft, ifft, bfft, fft!, ifft!, bfft!,
-                     plan_fft, plan_ifft, plan_bfft, plan_fft!, plan_ifft!, plan_bfft!,
-                     rfft, irfft, brfft, plan_rfft, plan_irfft, plan_brfft,
+import AbstractFFTs: AbstractFFTs, Plan, ScaledPlan, AbstractFFTBackend,
                      fftshift, ifftshift,
                      rfft_output_size, brfft_output_size,
                      plan_inv, normalization
@@ -19,7 +15,15 @@ include("providers.jl")
 export FFTWBackend
 struct FFTWBackend <: AbstractFFTBackend end
 backend() = FFTWBackend()
-activate!() = AbstractFFTs.set_active_backend!(FFTW)
+
+for f in (:fft, :bfft, :ifft, :fft!, :bfft!, :ifft!, :rfft, :brfft, :irfft)
+    pf = Symbol("plan_", f)
+    @eval begin
+        $f(x::AbstractArray, args...; kws...) = AbstractFFTs.$f(FFTWBackend(), x, args...; kws...)
+        $pf(x::AbstractArray, args...; kws...) = AbstractFFTs.$pf(FFTWBackend(), x, args...; kws...)
+    end
+end
+
 
 function fftw_init_check()
     # If someone is trying to set the provider via the old environment variable, warn them that they
@@ -65,7 +69,6 @@ end
 const libfftw3 = FakeLazyLibrary(:libfftw3_no_init, fftw_init_check, C_NULL)
 const libfftw3f = FakeLazyLibrary(:libfftw3f_no_init, fftw_init_check, C_NULL)
 function __init__()
-    activate!()
 end
 else
 @static if fftw_provider == "fftw"
@@ -81,7 +84,6 @@ elseif fftw_provider == "mkl"
 end
 function __init__()
     fftw_init_check()
-    activate!()
 end
 end
 
